@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f1117">
+<title>Lecturas SED – Técnico</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0f1117;--bg2:#1a1f2e;--bg3:#242938;
+  --accent:#00d4aa;--accent2:#0099ff;--warn:#ff9500;--danger:#ff4444;
+  --text:#e8eaf0;--text2:#8b92a8;--border:#2a3045;
+  --radius:12px;--font:'IBM Plex Sans',sans-serif;--mono:'IBM Plex Mono',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh}
+
+/* PANTALLA SELECCIÓN CUADRILLA */
+.screen{display:none;min-height:100vh}
+.screen.active{display:flex;flex-direction:column}
+
+.select-screen{align-items:center;justify-content:center;padding:32px 20px}
+.select-logo{text-align:center;margin-bottom:40px}
+.select-logo-icon{font-size:48px;margin-bottom:12px}
+.select-logo-title{font-size:22px;font-weight:600;margin-bottom:4px}
+.select-logo-sub{font-size:13px;color:var(--text2);font-family:var(--mono)}
+.select-label{font-size:11px;color:var(--text2);font-family:var(--mono);text-transform:uppercase;letter-spacing:.08em;margin-bottom:12px;text-align:center}
+.cuadrilla-list{width:100%;max-width:380px;display:flex;flex-direction:column;gap:10px}
+.cuadrilla-btn{
+  background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);
+  padding:16px 18px;text-align:left;cursor:pointer;color:var(--text);
+  font-family:var(--font);font-size:15px;font-weight:500;
+  display:flex;align-items:center;gap:12px;transition:border-color .15s,background .15s;
+}
+.cuadrilla-btn:active{background:var(--bg3);border-color:var(--accent);transform:scale(.98)}
+.cuadrilla-icon{font-size:20px;width:36px;height:36px;background:rgba(0,212,170,.1);border-radius:8px;display:flex;align-items:center;justify-content:center}
+.cuadrilla-info{flex:1}
+.cuadrilla-name{font-size:14px;font-weight:600}
+.cuadrilla-count{font-size:11px;color:var(--text2);font-family:var(--mono);margin-top:2px}
+.cuadrilla-arrow{color:var(--text2);font-size:18px}
+
+/* HEADER */
+.header{
+  background:var(--bg2);border-bottom:1px solid var(--border);
+  padding:12px 16px;display:flex;align-items:center;gap:10px;
+  position:sticky;top:0;z-index:10;
+}
+.header-icon{width:34px;height:34px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px}
+.header-title{font-size:14px;font-weight:600}
+.header-sub{font-size:11px;color:var(--text2);font-family:var(--mono)}
+.sync-dot{margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 6px var(--accent);animation:pulse 2s infinite}
+.sync-dot.offline{background:var(--warn);box-shadow:0 0 6px var(--warn);animation:none}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+.offline-banner{background:rgba(255,149,0,.1);border-bottom:1px solid rgba(255,149,0,.3);color:var(--warn);padding:8px 16px;font-size:12px;text-align:center;display:none;font-family:var(--mono)}
+.offline-banner.show{display:block}
+
+/* CUADRILLA TAG */
+.cuadrilla-tag{
+  background:rgba(0,153,255,.1);border-bottom:1px solid rgba(0,153,255,.2);
+  padding:8px 16px;display:flex;align-items:center;justify-content:space-between;
+}
+.cuadrilla-tag-name{font-size:12px;font-weight:600;color:var(--accent2);font-family:var(--mono)}
+.cambiar-btn{font-size:11px;color:var(--text2);background:none;border:none;cursor:pointer;font-family:var(--font);padding:2px 6px;border-radius:4px}
+.cambiar-btn:active{background:var(--bg3)}
+
+/* BÚSQUEDA */
+.search-section{padding:10px 16px;background:var(--bg);position:sticky;top:57px;z-index:9}
+.search-wrap{position:relative}
+.search-wrap input{
+  width:100%;padding:10px 12px 10px 36px;
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:10px;color:var(--text);font-size:14px;font-family:var(--font);
+}
+.search-wrap input:focus{outline:none;border-color:var(--accent)}
+.search-wrap input::placeholder{color:var(--text2)}
+.search-icon{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--text2);font-size:14px}
+
+/* LISTA */
+.list-container{padding:0 16px 100px}
+.list-header{font-size:11px;color:var(--text2);font-family:var(--mono);text-transform:uppercase;letter-spacing:.08em;padding:10px 0 6px}
+.sed-item{
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:var(--radius);padding:14px;margin-bottom:8px;
+  cursor:pointer;display:flex;align-items:center;gap:12px;
+  transition:border-color .15s;
+}
+.sed-item:active{background:var(--bg3);border-color:var(--accent);transform:scale(.99)}
+.sed-item.leida{border-left:3px solid var(--accent)}
+.sed-item.parcial{border-left:3px solid var(--warn)}
+.sed-info{flex:1;min-width:0}
+.sed-num{font-size:15px;font-weight:600;font-family:var(--mono)}
+.sed-medidores{font-size:11px;color:var(--text2);margin-top:3px}
+.sed-progreso{font-size:11px;color:var(--accent);margin-top:3px;font-family:var(--mono)}
+.badge{font-size:10px;font-weight:600;padding:3px 8px;border-radius:20px;white-space:nowrap;font-family:var(--mono);letter-spacing:.05em;text-transform:uppercase}
+.badge-ok{background:rgba(0,212,170,.15);color:var(--accent)}
+.badge-obs{background:rgba(255,149,0,.15);color:var(--warn)}
+.badge-pend{background:rgba(139,146,168,.1);color:var(--text2)}
+.badge-parcial{background:rgba(0,153,255,.15);color:var(--accent2)}
+
+.empty-state{text-align:center;padding:3rem 1rem;color:var(--text2)}
+.empty-icon{font-size:40px;margin-bottom:12px}
+.empty-title{font-size:15px;font-weight:500;margin-bottom:6px;color:var(--text)}
+.empty-sub{font-size:13px;line-height:1.5}
+
+/* FORMULARIO */
+.form-panel{display:none;position:fixed;inset:0;background:var(--bg);overflow-y:auto;z-index:20}
+.form-panel.open{display:block}
+.form-header{background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0}
+.back-btn{background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:7px 12px;border-radius:8px;font-size:13px;cursor:pointer;font-family:var(--font);display:flex;align-items:center;gap:6px}
+.form-title{font-size:15px;font-weight:600}
+.form-subtitle{font-size:11px;color:var(--text2);font-family:var(--mono)}
+.form-body{padding:14px 16px 40px}
+
+/* MEDIDOR CARD */
+.medidor-card{
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:var(--radius);padding:14px;margin-bottom:14px;
+}
+.medidor-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.medidor-tipo{font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px}
+.medidor-tipo-icon{width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:14px}
+.tipo-tot{background:rgba(0,212,170,.1);color:var(--accent)}
+.tipo-ap{background:rgba(0,153,255,.1);color:var(--accent2)}
+.medidor-serie{font-size:11px;color:var(--text2);font-family:var(--mono);margin-bottom:10px}
+.lect-ant{
+  background:var(--bg3);border-radius:8px;padding:8px 10px;
+  font-size:12px;color:var(--text2);margin-bottom:10px;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.lect-ant-val{font-family:var(--mono);font-size:13px;font-weight:600;color:var(--text)}
+.form-group{margin-bottom:12px}
+.form-label{font-size:11px;color:var(--text2);font-family:var(--mono);text-transform:uppercase;letter-spacing:.08em;display:block;margin-bottom:5px}
+.form-label span{color:var(--danger)}
+.form-input{width:100%;padding:10px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:16px;font-family:var(--font)}
+.form-input:focus{outline:none;border-color:var(--accent)}
+.medidor-ok{border-color:var(--accent)!important}
+
+/* OBS GENERAL */
+.obs-section{margin-bottom:14px}
+.obs-label{font-size:11px;color:var(--text2);font-family:var(--mono);text-transform:uppercase;letter-spacing:.08em;display:block;margin-bottom:5px}
+.obs-input{width:100%;padding:10px 12px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;font-family:var(--font);resize:none;height:70px}
+.obs-input:focus{outline:none;border-color:var(--warn)}
+
+.fecha-row{display:grid;grid-template-columns:1fr;gap:10px;margin-bottom:16px}
+.save-btn{
+  width:100%;padding:14px;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  border:none;border-radius:var(--radius);
+  color:#0f1117;font-size:15px;font-weight:600;
+  cursor:pointer;font-family:var(--font);
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  transition:opacity .15s,transform .15s;
+}
+.save-btn:active{opacity:.85;transform:scale(.98)}
+.save-btn:disabled{opacity:.5;cursor:not-allowed}
+
+/* TOAST */
+.toast{
+  position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:24px;padding:10px 20px;
+  font-size:13px;font-weight:500;z-index:999;
+  transition:transform .3s cubic-bezier(.34,1.56,.64,1);pointer-events:none;
+  display:flex;align-items:center;gap:8px;white-space:nowrap;
+}
+.toast.show{transform:translateX(-50%) translateY(0)}
+.toast.ok{border-color:var(--accent);color:var(--accent)}
+.toast.err{border-color:var(--danger);color:var(--danger)}
+.toast.warn{border-color:var(--warn);color:var(--warn)}
+
+.loading-state{text-align:center;padding:3rem;color:var(--text2);font-size:13px}
+</style>
+</head>
+<body>
+
+<!-- PANTALLA 1: SELECCIÓN DE CUADRILLA -->
+<div class="screen active" id="screen-cuadrilla">
+  <div class="select-screen">
+    <div class="select-logo">
+      <div class="select-logo-icon">⚡</div>
+      <div class="select-logo-title">Lecturas SED</div>
+      <div class="select-logo-sub">APP DE CAMPO</div>
+    </div>
+    <div class="select-label">¿A qué cuadrilla perteneces?</div>
+    <div class="cuadrilla-list" id="cuadrilla-list">
+      <div class="loading-state">🔄 Cargando cuadrillas...</div>
+    </div>
+  </div>
+</div>
+
+<!-- PANTALLA 2: LISTA DE SEDs -->
+<div class="screen" id="screen-lista">
+  <div class="header">
+    <div class="header-icon">⚡</div>
+    <div>
+      <div class="header-title">Lecturas SED</div>
+      <div class="header-sub">APP DE CAMPO</div>
+    </div>
+    <div class="sync-dot" id="syncDot"></div>
+  </div>
+  <div class="offline-banner" id="offlineBanner">📡 Sin conexión — se sincronizará al recuperar señal</div>
+  <div class="cuadrilla-tag">
+    <span class="cuadrilla-tag-name" id="cuadrillaTag">—</span>
+    <button class="cambiar-btn" onclick="cambiarCuadrilla()">✕ Cambiar</button>
+  </div>
+  <div class="search-section">
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input type="text" placeholder="Buscar SED..." id="buscarSED" oninput="filtrarSEDs(this.value)">
+    </div>
+  </div>
+  <div class="list-container">
+    <div class="list-header" id="listHeader">Cargando...</div>
+    <div id="listaSEDs"></div>
+  </div>
+</div>
+
+<!-- FORMULARIO LECTURA -->
+<div class="form-panel" id="formPanel">
+  <div class="form-header">
+    <button class="back-btn" onclick="cerrarForm()">← Volver</button>
+    <div>
+      <div class="form-title" id="formTitle">SED: —</div>
+      <div class="form-subtitle" id="formSubtitle">—</div>
+    </div>
+  </div>
+  <div class="form-body">
+    <div class="form-group" style="margin-bottom:16px">
+      <label class="form-label">Fecha de lectura <span>*</span></label>
+      <input class="form-input" type="date" id="fechaLect">
+    </div>
+    <div id="medidoresContainer"></div>
+    <div class="obs-section">
+      <label class="obs-label">Observación general (opcional)</label>
+      <textarea class="obs-input" id="observacion" placeholder="Ej: No se pudo acceder al predio, medidor dañado, etc."></textarea>
+    </div>
+    <button class="save-btn" id="saveBtn" onclick="guardarLectura()">✓ Guardar lectura</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, collection, getDocs, doc, setDoc, onSnapshot, enableIndexedDbPersistence }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDZ_c32J400Ma0u23rRTFc3XxVrz12_V7o",
+  authDomain: "lecturas-sed.firebaseapp.com",
+  projectId: "lecturas-sed",
+  storageBucket: "lecturas-sed.firebasestorage.app",
+  messagingSenderId: "829552974049",
+  appId: "1:829552974049:web:44b4b057d3e49d9da7ffa0"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+enableIndexedDbPersistence(db).catch(()=>{});
+
+let todasSEDs = []; // agrupadas por SED
+let misSEDs = [];   // filtradas por cuadrilla
+let cuadrillaActual = null;
+let selectedSED = null;
+let lectMap = {};
+let pendientes = JSON.parse(localStorage.getItem('pend_v2')||'[]');
+
+// Online/offline
+window.addEventListener('online', ()=>{ setOnline(true); sincronizarPendientes(); });
+window.addEventListener('offline', ()=>setOnline(false));
+function setOnline(on){
+  document.getElementById('syncDot').className = 'sync-dot'+(on?'':' offline');
+  document.getElementById('offlineBanner').classList.toggle('show', !on);
+}
+setOnline(navigator.onLine);
+
+// Escuchar SEDs
+onSnapshot(collection(db,'seds'), snap=>{
+  todasSEDs = [];
+  snap.forEach(d=> todasSEDs.push({id:d.id,...d.data()}));
+  todasSEDs.sort((a,b)=>String(a.sed).localeCompare(String(b.sed),undefined,{numeric:true}));
+  localStorage.setItem('sedCache_v2', JSON.stringify(todasSEDs));
+  renderCuadrillas();
+  if(cuadrillaActual) filtrarPorCuadrilla(cuadrillaActual);
+});
+
+// Escuchar lecturas
+onSnapshot(collection(db,'lecturas'), snap=>{
+  lectMap = {};
+  snap.forEach(d=>{ lectMap[d.id]=d.data(); });
+  if(cuadrillaActual) renderSEDs();
+});
+
+// Si no hay señal, usar cache
+setTimeout(()=>{
+  if(!todasSEDs.length){
+    const c = localStorage.getItem('sedCache_v2');
+    if(c){ todasSEDs=JSON.parse(c); renderCuadrillas(); if(cuadrillaActual) filtrarPorCuadrilla(cuadrillaActual); }
+  }
+},3000);
+
+function renderCuadrillas(){
+  const cuadrillas = [...new Set(todasSEDs.map(s=>s.cuadrilla).filter(Boolean))].sort();
+  const cont = document.getElementById('cuadrilla-list');
+  if(!cuadrillas.length){
+    cont.innerHTML='<div class="loading-state">📋 Esperando que el administrador cargue las SEDs...</div>';
+    return;
+  }
+  const iconos = ['👷','🔧','⚡','🛠️','📋'];
+  cont.innerHTML = cuadrillas.map((c,i)=>{
+    const cnt = todasSEDs.filter(s=>s.cuadrilla===c).length;
+    return `<button class="cuadrilla-btn" onclick="window.elegirCuadrilla('${c.replace(/'/g,"\\'")}')">
+      <div class="cuadrilla-icon">${iconos[i%iconos.length]}</div>
+      <div class="cuadrilla-info">
+        <div class="cuadrilla-name">${c}</div>
+        <div class="cuadrilla-count">${cnt} SED${cnt!==1?'s':''} asignadas</div>
+      </div>
+      <span class="cuadrilla-arrow">›</span>
+    </button>`;
+  }).join('');
+}
+
+window.elegirCuadrilla = function(c){
+  cuadrillaActual = c;
+  localStorage.setItem('cuadrilla_v2', c);
+  filtrarPorCuadrilla(c);
+  document.getElementById('cuadrillaTag').textContent = '👷 '+c;
+  document.getElementById('screen-cuadrilla').classList.remove('active');
+  document.getElementById('screen-lista').classList.add('active');
+};
+
+window.cambiarCuadrilla = function(){
+  cuadrillaActual = null;
+  localStorage.removeItem('cuadrilla_v2');
+  document.getElementById('screen-lista').classList.remove('active');
+  document.getElementById('screen-cuadrilla').classList.add('active');
+};
+
+function filtrarPorCuadrilla(c){
+  misSEDs = todasSEDs.filter(s=>s.cuadrilla===c);
+  renderSEDs();
+}
+
+function renderSEDs(filtro=''){
+  const cont = document.getElementById('listaSEDs');
+  const header = document.getElementById('listHeader');
+  const list = filtro ? misSEDs.filter(s=>String(s.sed).toLowerCase().includes(filtro.toLowerCase())) : misSEDs;
+  header.textContent = `${list.length} SED${list.length!==1?'s':''}`;
+  if(!list.length){
+    cont.innerHTML=`<div class="empty-state"><div class="empty-icon">🔎</div><div class="empty-title">No encontrado</div></div>`;
+    return;
+  }
+  cont.innerHTML = list.map(s=>{
+    const lect = lectMap[s.sed];
+    const medidores = s.medidores||[];
+    const total = medidores.length;
+    let cls='', badge='', progInfo='';
+    if(lect){
+      const filled = medidores.filter((_,i)=> lect.medidores?.[i]?.lectActual!==undefined && lect.medidores[i].lectActual!=='').length;
+      if(lect.observacion && filled===0){
+        cls='parcial'; badge='<span class="badge badge-obs">CON OBS.</span>';
+      } else if(filled===total){
+        cls='leida'; badge='<span class="badge badge-ok">✓ LEÍDA</span>';
+        progInfo=`<div class="sed-progreso">${total} medidor${total!==1?'es':''} registrado${total!==1?'s':''} · ${lect.fecha}</div>`;
+      } else if(filled>0){
+        cls='parcial'; badge=`<span class="badge badge-parcial">${filled}/${total}</span>`;
+        progInfo=`<div class="sed-progreso">${filled} de ${total} medidores</div>`;
+      } else {
+        badge='<span class="badge badge-pend">PENDIENTE</span>';
+      }
+    } else {
+      badge='<span class="badge badge-pend">PENDIENTE</span>';
+    }
+    const tipos = medidores.map(m=>m.tipo).join(' · ');
+    return `<div class="sed-item ${cls}" onclick="window.abrirSED('${s.sed}')">
+      <div class="sed-info">
+        <div class="sed-num">SED: ${s.sed}</div>
+        <div class="sed-medidores">${total} medidor${total!==1?'es':''}: ${tipos}</div>
+        ${progInfo}
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+        ${badge}<span style="color:var(--text2);font-size:18px">›</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+window.filtrarSEDs = v=>renderSEDs(v);
+
+window.abrirSED = function(sedId){
+  const s = misSEDs.find(x=>x.sed===sedId);
+  if(!s) return;
+  selectedSED = s;
+  const lect = lectMap[sedId];
+  document.getElementById('formTitle').textContent='SED: '+s.sed;
+  document.getElementById('formSubtitle').textContent=s.cuadrilla;
+  document.getElementById('fechaLect').value = lect?.fecha || new Date().toISOString().split('T')[0];
+  document.getElementById('observacion').value = lect?.observacion||'';
+
+  const cont = document.getElementById('medidoresContainer');
+  cont.innerHTML = (s.medidores||[]).map((m,i)=>{
+    const prevLect = lect?.medidores?.[i];
+    const val = prevLect?.lectActual||'';
+    const esTot = m.tipo.toLowerCase().includes('totalizador')||m.tipo.toLowerCase().includes('tot');
+    const tipoClass = esTot?'tipo-tot':'tipo-ap';
+    const tipoIcon = esTot?'⚡':'💡';
+    return `<div class="medidor-card" id="mcard-${i}">
+      <div class="medidor-header">
+        <div class="medidor-tipo">
+          <div class="medidor-tipo-icon ${tipoClass}">${tipoIcon}</div>
+          ${m.tipo}
+        </div>
+        ${val?'<span class="badge badge-ok">✓</span>':''}
+      </div>
+      <div class="medidor-serie">Serie: ${m.serie||'—'}</div>
+      <div class="lect-ant">
+        <span>Lectura anterior:</span>
+        <span class="lect-ant-val">${m.lectAnterior!==undefined&&m.lectAnterior!==''?m.lectAnterior:'Sin dato'}</span>
+      </div>
+      <div class="form-group" style="margin-bottom:0">
+        <label class="form-label">Lectura actual <span>*</span></label>
+        <input class="form-input" type="number" id="lect-${i}" placeholder="Ingresa la lectura" step="0.01" inputmode="decimal" value="${val}" oninput="checkMedidor(${i})">
+      </div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('formPanel').classList.add('open');
+  window.scrollTo(0,0);
+};
+
+window.checkMedidor = function(i){
+  const val = document.getElementById('lect-'+i).value;
+  const card = document.getElementById('mcard-'+i);
+  if(val) card.style.borderColor='var(--accent)';
+  else card.style.borderColor='';
+};
+
+window.cerrarForm = ()=>{
+  document.getElementById('formPanel').classList.remove('open');
+  selectedSED=null;
+};
+
+window.guardarLectura = async function(){
+  if(!selectedSED) return;
+  const fecha = document.getElementById('fechaLect').value;
+  const obs = document.getElementById('observacion').value.trim();
+  if(!fecha){toast('⚠️ Selecciona la fecha','warn');return;}
+  const medidores = (selectedSED.medidores||[]).map((m,i)=>({
+    tipo: m.tipo,
+    serie: m.serie||'',
+    lectAnterior: m.lectAnterior!==undefined?m.lectAnterior:'',
+    lectActual: document.getElementById('lect-'+i).value.trim()
+  }));
+  const sinLectura = medidores.filter(m=>m.lectActual==='');
+  if(sinLectura.length===medidores.length && !obs){
+    toast('⚠️ Ingresa al menos una lectura o una observación','warn');return;
+  }
+  const btn=document.getElementById('saveBtn');
+  btn.disabled=true;btn.textContent='Guardando...';
+  const payload={
+    sed:selectedSED.sed,cuadrilla:selectedSED.cuadrilla,
+    medidores,fecha,observacion:obs,
+    timestamp:new Date().toISOString()
+  };
+  try{
+    await setDoc(doc(db,'lecturas',selectedSED.sed),payload);
+    toast('✓ Lectura guardada','ok');
+  }catch(e){
+    pendientes=pendientes.filter(p=>p.sed!==payload.sed);
+    pendientes.push(payload);
+    localStorage.setItem('pend_v2',JSON.stringify(pendientes));
+    toast('📦 Guardado offline — se sincronizará con señal','warn');
+  }
+  btn.disabled=false;btn.textContent='✓ Guardar lectura';
+  setTimeout(()=>window.cerrarForm(),1200);
+};
+
+async function sincronizarPendientes(){
+  if(!pendientes.length)return;
+  const copy=[...pendientes];
+  for(const p of copy){
+    try{ await setDoc(doc(db,'lecturas',p.sed),p); pendientes=pendientes.filter(x=>x.sed!==p.sed); }
+    catch(e){break;}
+  }
+  localStorage.setItem('pend_v2',JSON.stringify(pendientes));
+  if(copy.length>pendientes.length) toast(`✓ ${copy.length-pendientes.length} lectura(s) sincronizadas`,'ok');
+}
+
+function toast(msg,tipo='ok'){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.className=`toast ${tipo} show`;
+  setTimeout(()=>t.classList.remove('show'),3000);
+}
+
+// Restaurar cuadrilla guardada
+const saved=localStorage.getItem('cuadrilla_v2');
+if(saved){
+  setTimeout(()=>{
+    if(todasSEDs.length) window.elegirCuadrilla(saved);
+    else{
+      const c=localStorage.getItem('sedCache_v2');
+      if(c){ todasSEDs=JSON.parse(c); window.elegirCuadrilla(saved); }
+    }
+  },500);
+}
+
+if(navigator.onLine) sincronizarPendientes();
+</script>
+
+<script>
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('./sw.js')
+      .then(()=>console.log('SW registrado'))
+      .catch(e=>console.warn('SW error:', e));
+  });
+}
+</script>
+</body>
+</html>

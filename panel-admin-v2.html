@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0f1117">
+<title>Panel Admin – Lecturas SED</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{
+  --bg:#0f1117;--bg2:#1a1f2e;--bg3:#242938;
+  --accent:#00d4aa;--accent2:#0099ff;--warn:#ff9500;--danger:#ff4444;
+  --text:#e8eaf0;--text2:#8b92a8;--border:#2a3045;
+  --radius:12px;--font:'IBM Plex Sans',sans-serif;--mono:'IBM Plex Mono',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh}
+
+.layout{display:flex;min-height:100vh}
+.sidebar{width:220px;background:var(--bg2);border-right:1px solid var(--border);padding:20px 0;display:flex;flex-direction:column;position:fixed;height:100vh;overflow-y:auto}
+.logo{padding:0 20px 20px;border-bottom:1px solid var(--border)}
+.logo-icon{font-size:22px}
+.logo-title{font-size:14px;font-weight:600;margin-top:6px}
+.logo-sub{font-size:11px;color:var(--text2);font-family:var(--mono)}
+.nav{padding:16px 12px;flex:1}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;cursor:pointer;font-size:14px;color:var(--text2);margin-bottom:2px;transition:background .15s,color .15s}
+.nav-item:hover{background:var(--bg3);color:var(--text)}
+.nav-item.active{background:rgba(0,212,170,.1);color:var(--accent)}
+.nav-icon{font-size:16px;width:20px;text-align:center}
+.sidebar-footer{padding:16px 20px;border-top:1px solid var(--border);font-size:11px;color:var(--text2);font-family:var(--mono)}
+.live-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 6px var(--accent);display:inline-block;animation:pulse 2s infinite;margin-right:6px}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+.main{margin-left:220px;flex:1;padding:28px;max-width:1100px}
+.page{display:none}.page.active{display:block}
+.page-title{font-size:22px;font-weight:600;margin-bottom:4px}
+.page-sub{font-size:13px;color:var(--text2);margin-bottom:24px}
+
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:24px}
+.stat-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px}
+.stat-n{font-size:28px;font-weight:600;font-family:var(--mono)}
+.stat-n.green{color:var(--accent)}.stat-n.orange{color:var(--warn)}.stat-n.blue{color:var(--accent2)}
+.stat-l{font-size:12px;color:var(--text2);margin-top:4px}
+.progress-bar-wrap{height:4px;background:var(--bg3);border-radius:2px;margin-top:10px}
+.progress-bar-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:2px;transition:width .5s}
+
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:20px}
+.card-title{font-size:14px;font-weight:600;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+
+.upload-zone{border:2px dashed var(--border);border-radius:var(--radius);padding:28px;text-align:center;cursor:pointer;transition:border-color .2s,background .2s;margin-bottom:14px}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--accent);background:rgba(0,212,170,.03)}
+.upload-emoji{font-size:30px;margin-bottom:10px}
+.upload-title{font-size:14px;font-weight:500;margin-bottom:4px}
+.upload-sub{font-size:12px;color:var(--text2)}
+input[type=file]{display:none}
+
+.notice{padding:10px 14px;border-radius:8px;font-size:13px;margin-bottom:12px;display:flex;align-items:flex-start;gap:8px;line-height:1.5}
+.notice-info{background:rgba(0,153,255,.08);border:1px solid rgba(0,153,255,.2);color:#6bbeff}
+.notice-ok{background:rgba(0,212,170,.08);border:1px solid rgba(0,212,170,.2);color:var(--accent)}
+.notice-warn{background:rgba(255,149,0,.08);border:1px solid rgba(255,149,0,.2);color:var(--warn)}
+
+.progress-upload{height:6px;background:var(--bg3);border-radius:3px;margin:10px 0;overflow:hidden;display:none}
+.progress-upload-bar{height:100%;background:var(--accent);border-radius:3px;transition:width .3s;width:0%}
+
+.btn{display:inline-flex;align-items:center;gap:7px;padding:9px 16px;border-radius:8px;font-size:13px;cursor:pointer;font-family:var(--font);font-weight:500;border:1px solid var(--border);background:var(--bg3);color:var(--text);transition:background .15s}
+.btn:hover{background:#2f3548}
+.btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent;color:#0f1117}
+.btn-primary:hover{opacity:.9}
+.btn-danger{background:rgba(255,68,68,.1);border-color:rgba(255,68,68,.3);color:var(--danger)}
+.btn-danger:hover{background:rgba(255,68,68,.2)}
+
+.filter-row{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;align-items:center}
+.search-input{flex:1;min-width:180px;padding:9px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:var(--font);font-size:13px}
+.search-input:focus{outline:none;border-color:var(--accent)}
+select.search-input{cursor:pointer}
+
+.table-wrap{overflow-x:auto;border-radius:8px;border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead{background:var(--bg3)}
+th{padding:10px 12px;text-align:left;color:var(--text2);font-weight:500;font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.06em;white-space:nowrap;border-bottom:1px solid var(--border)}
+td{padding:10px 12px;border-bottom:1px solid rgba(42,48,69,.5);vertical-align:top}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(255,255,255,.02)}
+.td-mono{font-family:var(--mono)}
+.badge{font-size:10px;font-weight:600;padding:3px 8px;border-radius:20px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.05em}
+.badge-ok{background:rgba(0,212,170,.12);color:var(--accent)}
+.badge-obs{background:rgba(255,149,0,.12);color:var(--warn)}
+.badge-pend{background:rgba(139,146,168,.1);color:var(--text2)}
+.badge-parcial{background:rgba(0,153,255,.12);color:var(--accent2)}
+.empty-table{text-align:center;padding:3rem;color:var(--text2)}
+
+/* Medidores en tabla */
+.med-list{display:flex;flex-direction:column;gap:3px}
+.med-row{display:flex;gap:6px;align-items:baseline;font-size:12px}
+.med-tipo{color:var(--text2);min-width:80px;font-size:11px}
+.med-lect{font-family:var(--mono);color:var(--text)}
+.med-ant{color:var(--text2);font-size:11px}
+
+/* Cuadrilla cards */
+.cuadrilla-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:20px}
+.cuadrilla-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:14px}
+.cuadrilla-card-name{font-size:13px;font-weight:600;margin-bottom:8px}
+.cuadrilla-bar{height:6px;background:var(--bg3);border-radius:3px;margin-bottom:6px}
+.cuadrilla-bar-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .5s}
+.cuadrilla-nums{display:flex;justify-content:space-between;font-size:11px;color:var(--text2);font-family:var(--mono)}
+
+.toast{position:fixed;bottom:24px;right:24px;background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:12px 18px;font-size:13px;font-weight:500;z-index:999;transform:translateY(80px);opacity:0;transition:transform .3s,opacity .3s;pointer-events:none;display:flex;align-items:center;gap:8px}
+.toast.show{transform:translateY(0);opacity:1}
+.toast.ok{border-color:var(--accent);color:var(--accent)}
+.toast.err{border-color:var(--danger);color:var(--danger)}
+
+@media(max-width:768px){.sidebar{display:none}.main{margin-left:0;padding:16px}}
+
+/* LOGIN */
+.login-overlay{
+  position:fixed;inset:0;background:var(--bg);z-index:9999;
+  display:flex;align-items:center;justify-content:center;padding:24px;
+}
+.login-box{
+  width:100%;max-width:380px;
+  background:var(--bg2);border:1px solid var(--border);border-radius:20px;
+  padding:36px 32px;
+}
+.login-logo{text-align:center;margin-bottom:32px}
+.login-logo-icon{font-size:40px;margin-bottom:10px}
+.login-logo-title{font-size:20px;font-weight:600;margin-bottom:4px}
+.login-logo-sub{font-size:12px;color:var(--text2);font-family:var(--mono);letter-spacing:.06em}
+.login-field{margin-bottom:16px}
+.login-label{font-size:11px;color:var(--text2);font-family:var(--mono);text-transform:uppercase;letter-spacing:.08em;display:block;margin-bottom:6px}
+.login-input{
+  width:100%;padding:11px 14px;
+  background:var(--bg3);border:1px solid var(--border);
+  border-radius:10px;color:var(--text);font-family:var(--font);font-size:15px;
+  transition:border-color .15s;
+}
+.login-input:focus{outline:none;border-color:var(--accent)}
+.login-btn{
+  width:100%;padding:13px;margin-top:8px;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  border:none;border-radius:10px;color:#0f1117;
+  font-size:15px;font-weight:600;cursor:pointer;font-family:var(--font);
+  transition:opacity .15s;
+}
+.login-btn:hover{opacity:.9}
+.login-error{
+  background:rgba(255,68,68,.1);border:1px solid rgba(255,68,68,.3);
+  color:var(--danger);padding:10px 14px;border-radius:8px;
+  font-size:13px;margin-top:12px;text-align:center;display:none;
+}
+.login-error.show{display:block}
+.user-badge{
+  display:flex;align-items:center;gap:8px;
+  padding:10px 14px;background:var(--bg3);border-radius:8px;margin-top:8px;
+  font-size:12px;color:var(--text2);
+}
+.user-badge strong{color:var(--text);font-family:var(--mono)}
+</style>
+</head>
+<body>
+
+<!-- LOGIN OVERLAY -->
+<div class="login-overlay" id="loginOverlay">
+  <div class="login-box">
+    <div class="login-logo">
+      <div class="login-logo-icon">⚡</div>
+      <div class="login-logo-title">Panel Admin</div>
+      <div class="login-logo-sub">LECTURAS SED · ACCESO RESTRINGIDO</div>
+    </div>
+    <div class="login-field">
+      <label class="login-label">Usuario</label>
+      <input class="login-input" type="text" id="loginUser" placeholder="Ingresa tu usuario" autocomplete="username">
+    </div>
+    <div class="login-field">
+      <label class="login-label">Contraseña</label>
+      <input class="login-input" type="password" id="loginPass" placeholder="Ingresa tu contraseña" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
+    </div>
+    <button class="login-btn" onclick="doLogin()">Ingresar →</button>
+    <div class="login-error" id="loginError">Usuario o contraseña incorrectos</div>
+  </div>
+</div>
+
+<div class="layout" id="mainLayout" style="display:none">
+<div class="sidebar">
+  <div class="logo">
+    <div class="logo-icon">⚡</div>
+    <div class="logo-title">Panel Admin</div>
+    <div class="logo-sub">LECTURAS SED</div>
+  </div>
+  <nav class="nav">
+    <div class="nav-item active" onclick="showPage('dashboard',this)"><span class="nav-icon">📊</span>Dashboard</div>
+    <div class="nav-item" onclick="showPage('seds',this)"><span class="nav-icon">📂</span>Cargar Padrón</div>
+    <div class="nav-item" onclick="showPage('lecturas',this)"><span class="nav-icon">📝</span>Lecturas</div>
+    <div class="nav-item" onclick="showPage('exportar',this)"><span class="nav-icon">⬇️</span>Exportar</div>
+  </nav>
+  <div class="nav-item" onclick="showPage('credenciales',this)"><span class="nav-icon">🔐</span>Credenciales</div>
+  <div class="sidebar-footer">
+    <span class="live-dot"></span>En tiempo real<br>
+    <span id="sidebarUser" style="color:var(--accent);margin-top:4px;display:block"></span>
+    <button onclick="doLogout()" style="margin-top:8px;background:none;border:1px solid var(--border);color:var(--text2);padding:5px 10px;border-radius:6px;font-size:11px;cursor:pointer;width:100%;font-family:var(--font)">Cerrar sesión</button>
+  </div>
+</div>
+
+<main class="main">
+
+<!-- DASHBOARD -->
+<div class="page active" id="page-dashboard">
+  <div class="page-title">Dashboard</div>
+  <div class="page-sub">Resumen del mes en curso</div>
+  <div class="stats-grid">
+    <div class="stat-card"><div class="stat-n" id="st-total">0</div><div class="stat-l">SEDs cargadas</div></div>
+    <div class="stat-card">
+      <div class="stat-n green" id="st-leidas">0</div><div class="stat-l">Con lectura completa</div>
+      <div class="progress-bar-wrap"><div class="progress-bar-fill" id="st-progress" style="width:0%"></div></div>
+    </div>
+    <div class="stat-card"><div class="stat-n orange" id="st-pendientes">0</div><div class="stat-l">Pendientes</div></div>
+    <div class="stat-card"><div class="stat-n blue" id="st-obs">0</div><div class="stat-l">Con observación</div></div>
+  </div>
+  <div class="card">
+    <div class="card-title">👷 Avance por cuadrilla</div>
+    <div class="cuadrilla-grid" id="cuadrillaGrid"></div>
+  </div>
+  <div class="card">
+    <div class="card-title">📡 Últimas lecturas recibidas</div>
+    <div id="ultimasLecturas"><div class="empty-table" style="padding:1.5rem">Esperando lecturas...</div></div>
+  </div>
+</div>
+
+<!-- CARGAR PADRÓN -->
+<div class="page" id="page-seds">
+  <div class="page-title">Cargar Padrón</div>
+  <div class="page-sub">Sube el Excel con el padrón mensual de SEDs</div>
+  <div class="card">
+    <div class="notice notice-info">
+      <span>ℹ️</span>
+      <div>El sistema lee automáticamente el formato de tu padrón. Las columnas esperadas son:<br>
+      <strong>Item, SED, Tipo de consumo, Serie, Lectura anterior, Lectura actual, Observación, Cuadrilla, Fecha de lectura</strong><br>
+      Las filas con el mismo SED se agrupan automáticamente en un solo registro.</div>
+    </div>
+    <div class="notice notice-warn">
+      <span>⚠️</span>
+      <span>Al cargar un nuevo padrón se reemplaza la lista anterior. Las <strong>lecturas ya guardadas no se borran</strong>.</span>
+    </div>
+    <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()" ondragover="dragOver(event)" ondragleave="dragLeave(event)" ondrop="dropFile(event)">
+      <div class="upload-emoji">📂</div>
+      <div class="upload-title">Arrastra tu padrón Excel aquí o haz clic</div>
+      <div class="upload-sub">Formatos: .xlsx, .xls, .csv</div>
+    </div>
+    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" onchange="handleFile(this)">
+    <div class="progress-upload" id="progressUpload"><div class="progress-upload-bar" id="progressBar"></div></div>
+    <div id="uploadResult"></div>
+  </div>
+  <div id="sedPreviewCard" style="display:none">
+    <div class="card">
+      <div class="card-title">Vista previa (primeros 15 SEDs)</div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>SED</th><th>Cuadrilla</th><th>Medidores</th></tr></thead>
+          <tbody id="sedPreviewBody"></tbody>
+        </table>
+      </div>
+      <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <button class="btn btn-primary" onclick="subirSEDs()" id="subirBtn">⬆️ Confirmar y subir a Firebase</button>
+        <div id="subirStatus"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- LECTURAS -->
+<div class="page" id="page-lecturas">
+  <div class="page-title">Lecturas registradas</div>
+  <div class="page-sub">Actualizadas en tiempo real</div>
+  <div class="card">
+    <div class="filter-row">
+      <input class="search-input" type="text" placeholder="Buscar SED..." id="filtroSED" oninput="renderTabla()">
+      <select class="search-input" id="filtroCuadrilla" onchange="renderTabla()" style="max-width:200px">
+        <option value="">Todas las cuadrillas</option>
+      </select>
+      <select class="search-input" id="filtroEstado" onchange="renderTabla()" style="max-width:150px">
+        <option value="">Todos</option>
+        <option value="ok">Completas</option>
+        <option value="obs">Con observación</option>
+        <option value="pend">Pendientes</option>
+      </select>
+      <button class="btn btn-primary" onclick="exportarExcel()">⬇️ Excel</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>SED</th><th>Cuadrilla</th><th>Medidores · Lecturas</th><th>Fecha</th><th>Estado</th><th>Obs.</th></tr></thead>
+        <tbody id="tablaBody"></tbody>
+      </table>
+      <div class="empty-table" id="tablaVacia" style="display:none">📋 Sin lecturas aún</div>
+    </div>
+  </div>
+</div>
+
+<!-- EXPORTAR -->
+<div class="page" id="page-exportar">
+  <div class="page-title">Exportar</div>
+  <div class="page-sub">Descarga el Excel para entregar a la empresa cliente</div>
+  <div class="card">
+    <div class="card-title">📊 Resumen</div>
+    <div class="stats-grid" style="margin-bottom:0">
+      <div class="stat-card"><div class="stat-n green" id="exp-leidas">0</div><div class="stat-l">Lecturas completas</div></div>
+      <div class="stat-card"><div class="stat-n orange" id="exp-obs">0</div><div class="stat-l">Con observación</div></div>
+      <div class="stat-card"><div class="stat-n" id="exp-pend">0</div><div class="stat-l">Sin lectura</div></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">⬇️ Opciones de descarga</div>
+    <div class="notice notice-ok"><span>✓</span><span>El Excel exportado incluye una fila por cada medidor, igual al formato de tu padrón original.</span></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn btn-primary" onclick="exportarExcel()">⬇️ Excel completo</button>
+      <button class="btn" onclick="exportarPorCuadrilla()">⬇️ Por cuadrilla (ZIP)</button>
+      <button class="btn" onclick="exportarPendientes()">⬇️ Solo pendientes</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">🔄 Control mensual</div>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:14px">Borra las lecturas al iniciar un nuevo mes. El padrón no se borra.</p>
+    <button class="btn btn-danger" onclick="borrarLecturas()">🗑️ Borrar todas las lecturas</button>
+  </div>
+</div>
+
+<!-- CREDENCIALES -->
+<div class="page" id="page-credenciales">
+  <div class="page-title">Credenciales de acceso</div>
+  <div class="page-sub">Cambia tu usuario y contraseña del panel admin</div>
+  <div class="card" style="max-width:440px">
+    <div class="card-title">🔐 Cambiar credenciales</div>
+    <div class="notice notice-warn">
+      <span>⚠️</span>
+      <span>Debes ingresar la contraseña actual para poder cambiarla. Guarda bien los nuevos datos.</span>
+    </div>
+    <div class="login-field">
+      <label class="login-label">Contraseña actual</label>
+      <input class="login-input" type="password" id="passActual" placeholder="Tu contraseña actual" style="background:var(--bg3)">
+    </div>
+    <div class="login-field">
+      <label class="login-label">Nuevo usuario</label>
+      <input class="login-input" type="text" id="nuevoUser" placeholder="Nuevo usuario" style="background:var(--bg3)">
+    </div>
+    <div class="login-field">
+      <label class="login-label">Nueva contraseña</label>
+      <input class="login-input" type="password" id="nuevoPass" placeholder="Nueva contraseña (mín. 4 caracteres)" style="background:var(--bg3)">
+    </div>
+    <div class="login-field">
+      <label class="login-label">Repetir nueva contraseña</label>
+      <input class="login-input" type="password" id="nuevoPass2" placeholder="Repite la nueva contraseña" style="background:var(--bg3)">
+    </div>
+    <div style="margin-top:4px">
+      <button class="btn btn-primary" onclick="cambiarCredenciales()" style="width:100%;justify-content:center;padding:11px">Guardar nuevas credenciales</button>
+    </div>
+    <div id="credMsg" style="margin-top:12px"></div>
+    <div class="user-badge" style="margin-top:16px">
+      <span>👤</span>
+      <span>Usuario actual: <strong id="userActualBadge">—</strong></span>
+    </div>
+  </div>
+</div>
+
+
+</main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, writeBatch }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDZ_c32J400Ma0u23rRTFc3XxVrz12_V7o",
+  authDomain: "lecturas-sed.firebaseapp.com",
+  projectId: "lecturas-sed",
+  storageBucket: "lecturas-sed.firebasestorage.app",
+  messagingSenderId: "829552974049",
+  appId: "1:829552974049:web:44b4b057d3e49d9da7ffa0"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+let sedData = [];      // agrupadas
+let lecturas = [];
+let sedParaSubir = [];
+
+// Tiempo real SEDs
+onSnapshot(collection(db,'seds'), snap=>{
+  sedData=[];
+  snap.forEach(d=>sedData.push({id:d.id,...d.data()}));
+  sedData.sort((a,b)=>String(a.sed).localeCompare(String(b.sed),undefined,{numeric:true}));
+  updateStats();
+  updateCuadrillasFilter();
+});
+
+// Tiempo real lecturas
+onSnapshot(collection(db,'lecturas'), snap=>{
+  lecturas=[];
+  snap.forEach(d=>lecturas.push({id:d.id,...d.data()}));
+  lecturas.sort((a,b)=>new Date(b.timestamp||0)-new Date(a.timestamp||0));
+  updateStats();
+  renderTabla();
+  renderUltimas();
+});
+
+function getSEDStatus(sedId){
+  const lect = lecturas.find(l=>l.sed===sedId);
+  const sed = sedData.find(s=>s.sed===sedId);
+  if(!lect) return 'pend';
+  if(lect.observacion && (!lect.medidores||lect.medidores.every(m=>m.lectActual===''))) return 'obs';
+  const total = sed?.medidores?.length||0;
+  const filled = lect.medidores?.filter(m=>m.lectActual!=='').length||0;
+  if(filled===total && total>0) return 'ok';
+  if(filled>0) return 'parcial';
+  if(lect.observacion) return 'obs';
+  return 'pend';
+}
+
+function updateStats(){
+  const total = sedData.length;
+  const ok = sedData.filter(s=>getSEDStatus(s.sed)==='ok').length;
+  const obs = sedData.filter(s=>getSEDStatus(s.sed)==='obs').length;
+  const pend = sedData.filter(s=>['pend','parcial'].includes(getSEDStatus(s.sed))).length;
+  const pct = total?Math.round((ok/total)*100):0;
+  ['st-total','st-leidas','st-pendientes','st-obs'].forEach((id,i)=>{
+    document.getElementById(id).textContent=[total,ok,pend,obs][i];
+  });
+  document.getElementById('st-progress').style.width=pct+'%';
+  document.getElementById('exp-leidas').textContent=ok;
+  document.getElementById('exp-obs').textContent=obs;
+  document.getElementById('exp-pend').textContent=pend;
+  renderCuadrillaCards();
+}
+
+function renderCuadrillaCards(){
+  const cuadrillas=[...new Set(sedData.map(s=>s.cuadrilla).filter(Boolean))].sort();
+  document.getElementById('cuadrillaGrid').innerHTML=cuadrillas.map(c=>{
+    const mias=sedData.filter(s=>s.cuadrilla===c);
+    const ok=mias.filter(s=>getSEDStatus(s.sed)==='ok').length;
+    const pct=mias.length?Math.round((ok/mias.length)*100):0;
+    return `<div class="cuadrilla-card">
+      <div class="cuadrilla-card-name">👷 ${c}</div>
+      <div class="cuadrilla-bar"><div class="cuadrilla-bar-fill" style="width:${pct}%"></div></div>
+      <div class="cuadrilla-nums"><span>${ok}/${mias.length} SEDs</span><span>${pct}%</span></div>
+    </div>`;
+  }).join('');
+}
+
+function renderUltimas(){
+  const cont=document.getElementById('ultimasLecturas');
+  const list=lecturas.slice(0,8);
+  if(!list.length){cont.innerHTML='<div class="empty-table" style="padding:1.5rem">Esperando lecturas...</div>';return;}
+  cont.innerHTML=`<div class="table-wrap"><table>
+    <thead><tr><th>SED</th><th>Cuadrilla</th><th>Medidores</th><th>Fecha</th><th>Estado</th></tr></thead>
+    <tbody>${list.map(l=>`<tr>
+      <td class="td-mono" style="font-weight:600">${l.sed}</td>
+      <td>${l.cuadrilla||'—'}</td>
+      <td><div class="med-list">${(l.medidores||[]).map(m=>`<div class="med-row"><span class="med-tipo">${m.tipo}</span><span class="med-lect">${m.lectActual||'—'}</span></div>`).join('')}</div></td>
+      <td class="td-mono">${l.fecha||'—'}</td>
+      <td>${badgeHTML(getSEDStatus(l.sed))}</td>
+    </tr>`).join('')}</tbody>
+  </table></div>`;
+}
+
+function badgeHTML(st){
+  if(st==='ok') return '<span class="badge badge-ok">✓ OK</span>';
+  if(st==='obs') return '<span class="badge badge-obs">CON OBS.</span>';
+  if(st==='parcial') return '<span class="badge badge-parcial">PARCIAL</span>';
+  return '<span class="badge badge-pend">PENDIENTE</span>';
+}
+
+function updateCuadrillasFilter(){
+  const sel=document.getElementById('filtroCuadrilla');
+  const val=sel.value;
+  const cuadrillas=[...new Set(sedData.map(s=>s.cuadrilla).filter(Boolean))].sort();
+  sel.innerHTML='<option value="">Todas las cuadrillas</option>'+cuadrillas.map(c=>`<option value="${c}">${c}</option>`).join('');
+  if(val) sel.value=val;
+}
+
+window.renderTabla = function(){
+  const filtroSED=document.getElementById('filtroSED').value.toLowerCase();
+  const filtroC=document.getElementById('filtroCuadrilla').value;
+  const filtroE=document.getElementById('filtroEstado').value;
+
+  // Mostrar TODOS los SEDs del padrón, con o sin lectura
+  let list=[...sedData];
+  if(filtroSED) list=list.filter(s=>String(s.sed).toLowerCase().includes(filtroSED));
+  if(filtroC) list=list.filter(s=>s.cuadrilla===filtroC);
+  if(filtroE){
+    list=list.filter(s=>{
+      const st=getSEDStatus(s.sed);
+      if(filtroE==='ok') return st==='ok';
+      if(filtroE==='obs') return st==='obs';
+      if(filtroE==='pend') return ['pend','parcial'].includes(st);
+      return true;
+    });
+  }
+
+  const tbody=document.getElementById('tablaBody');
+  const vacio=document.getElementById('tablaVacia');
+  if(!list.length){tbody.innerHTML='';vacio.style.display='block';return;}
+  vacio.style.display='none';
+
+  tbody.innerHTML=list.map(s=>{
+    const lect=lecturas.find(l=>l.sed===s.sed);
+    const st=getSEDStatus(s.sed);
+    const medHTML=(s.medidores||[]).map((m,i)=>{
+      const lm=lect?.medidores?.[i];
+      const act=lm?.lectActual||'—';
+      const ant=m.lectAnterior!==undefined&&m.lectAnterior!==''?m.lectAnterior:'—';
+      return `<div class="med-row">
+        <span class="med-tipo">${m.tipo}</span>
+        <span class="med-lect">${act}</span>
+        <span class="med-ant">(ant: ${ant})</span>
+      </div>`;
+    }).join('');
+    return `<tr>
+      <td class="td-mono" style="font-weight:600">${s.sed}</td>
+      <td>${s.cuadrilla||'—'}</td>
+      <td><div class="med-list">${medHTML}</div></td>
+      <td class="td-mono">${lect?.fecha||'—'}</td>
+      <td>${badgeHTML(st)}</td>
+      <td style="font-size:12px;color:var(--warn);max-width:180px">${lect?.observacion||''}</td>
+    </tr>`;
+  }).join('');
+};
+
+// ═══════════════════════════════════════════════
+// LEER PADRÓN EXCEL
+// ═══════════════════════════════════════════════
+window.dragOver = e=>{e.preventDefault();document.getElementById('uploadZone').classList.add('drag')};
+window.dragLeave = ()=>document.getElementById('uploadZone').classList.remove('drag');
+window.dropFile = e=>{e.preventDefault();dragLeave();const f=e.dataTransfer.files[0];if(f)procesarArchivo(f)};
+window.handleFile = input=>{if(input.files[0])procesarArchivo(input.files[0])};
+
+function procesarArchivo(file){
+  const prog=document.getElementById('progressUpload');
+  const bar=document.getElementById('progressBar');
+  prog.style.display='block';bar.style.width='20%';
+  const reader=new FileReader();
+  reader.onload=e=>{
+    bar.style.width='60%';
+    try{
+      const wb=XLSX.read(e.target.result,{type:'array'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const rows=XLSX.utils.sheet_to_json(ws,{defval:''});
+      if(!rows.length){toast('El archivo está vacío','err');prog.style.display='none';return;}
+
+      // Mapear columnas de forma flexible
+      const mapCol=(row,terms)=>{
+        const k=Object.keys(row).find(k=>terms.some(t=>k.toUpperCase().replace(/[\s_\/]/g,'').includes(t)));
+        return k!==undefined?String(row[k]).trim():'';
+      };
+
+      // Agrupar filas por SED
+      const grouped={};
+      rows.forEach(row=>{
+        const sed=mapCol(row,['SED']);
+        if(!sed) return;
+        const tipo=mapCol(row,['TIPO','CONSUMO','TIPODECONSUMO']);
+        const serie=mapCol(row,['SERIE']);
+        const lectAnt=mapCol(row,['LECTURAANTERIOR','ANTERIOR','LECT.ANT']);
+        const cuadrilla=mapCol(row,['CUADRILLA','PERSONAL','ENCARGADO','TECNICO']);
+        if(!grouped[sed]) grouped[sed]={sed,cuadrilla,medidores:[]};
+        grouped[sed].medidores.push({tipo:tipo||'Sin tipo',serie,lectAnterior:lectAnt});
+        // Si la cuadrilla está vacía en este SED pero ya existe en otros, mantener
+        if(cuadrilla && !grouped[sed].cuadrilla) grouped[sed].cuadrilla=cuadrilla;
+      });
+
+      sedParaSubir=Object.values(grouped);
+      bar.style.width='100%';
+      document.getElementById('uploadResult').innerHTML=`<div class="notice notice-ok">✓ ${sedParaSubir.length} SEDs agrupadas correctamente desde ${rows.length} filas del padrón.</div>`;
+
+      // Vista previa
+      const preview=sedParaSubir.slice(0,15);
+      document.getElementById('sedPreviewBody').innerHTML=preview.map(s=>
+        `<tr>
+          <td class="td-mono" style="font-weight:600">${s.sed}</td>
+          <td>${s.cuadrilla||'—'}</td>
+          <td><div class="med-list">${s.medidores.map(m=>`<div class="med-row"><span class="med-tipo">${m.tipo}</span><span class="med-ant">Serie: ${m.serie||'—'} · Ant: ${m.lectAnterior||'—'}</span></div>`).join('')}</div></td>
+        </tr>`
+      ).join('');
+      document.getElementById('sedPreviewCard').style.display='block';
+      setTimeout(()=>prog.style.display='none',400);
+    }catch(err){
+      toast('Error al leer el archivo: '+err.message,'err');
+      prog.style.display='none';
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+window.subirSEDs = async function(){
+  if(!sedParaSubir.length)return;
+  const btn=document.getElementById('subirBtn');
+  const status=document.getElementById('subirStatus');
+  btn.disabled=true;btn.textContent='Subiendo...';
+  status.innerHTML='<div class="notice notice-info">⏳ Subiendo SEDs a Firebase...</div>';
+  try{
+    for(let i=0;i<sedParaSubir.length;i+=400){
+      const batch=writeBatch(db);
+      sedParaSubir.slice(i,i+400).forEach(s=>batch.set(doc(db,'seds',s.sed),s));
+      await batch.commit();
+    }
+    status.innerHTML=`<div class="notice notice-ok">✓ ${sedParaSubir.length} SEDs subidas. Los técnicos ya ven la lista actualizada.</div>`;
+    toast(`✓ ${sedParaSubir.length} SEDs cargadas`,'ok');
+  }catch(err){
+    status.innerHTML=`<div class="notice notice-warn">⚠️ Error: ${err.message}</div>`;
+    toast('Error al subir','err');
+  }
+  btn.disabled=false;btn.textContent='⬆️ Confirmar y subir a Firebase';
+};
+
+// ═══════════════════════════════════════════════
+// EXPORTAR
+// ═══════════════════════════════════════════════
+function buildExcelRows(sedList){
+  const rows=[];
+  sedList.forEach(s=>{
+    const lect=lecturas.find(l=>l.sed===s.sed);
+    (s.medidores||[]).forEach((m,i)=>{
+      const lm=lect?.medidores?.[i];
+      rows.push({
+        'SED': s.sed,
+        'Cuadrilla': s.cuadrilla||'',
+        'Tipo de consumo': m.tipo,
+        'Serie': m.serie||'',
+        'Lectura anterior': m.lectAnterior!==undefined?m.lectAnterior:'',
+        'Lectura actual': lm?.lectActual||'',
+        'Observación': lect?.observacion||'',
+        'Fecha de lectura': lect?.fecha||''
+      });
+    });
+  });
+  return rows;
+}
+
+window.exportarExcel=function(){
+  if(!sedData.length){toast('No hay SEDs','err');return;}
+  const ws=XLSX.utils.json_to_sheet(buildExcelRows(sedData));
+  ws['!cols']=[{wch:12},{wch:22},{wch:22},{wch:22},{wch:16},{wch:16},{wch:35},{wch:14}];
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Lecturas SED');
+  XLSX.writeFile(wb,`Lecturas_SED_${new Date().toISOString().split('T')[0]}.xlsx`);
+  toast('✓ Excel descargado','ok');
+};
+
+window.exportarPorCuadrilla=function(){
+  const cuadrillas=[...new Set(sedData.map(s=>s.cuadrilla).filter(Boolean))];
+  if(!cuadrillas.length){toast('No hay cuadrillas','err');return;}
+  const wb=XLSX.utils.book_new();
+  cuadrillas.forEach(c=>{
+    const mias=sedData.filter(s=>s.cuadrilla===c);
+    const ws=XLSX.utils.json_to_sheet(buildExcelRows(mias));
+    ws['!cols']=[{wch:12},{wch:22},{wch:22},{wch:22},{wch:16},{wch:16},{wch:35},{wch:14}];
+    XLSX.utils.book_append_sheet(wb,ws,c.substring(0,31));
+  });
+  XLSX.writeFile(wb,`Lecturas_PorCuadrilla_${new Date().toISOString().split('T')[0]}.xlsx`);
+  toast('✓ Excel por cuadrilla descargado','ok');
+};
+
+window.exportarPendientes=function(){
+  const pend=sedData.filter(s=>['pend','parcial'].includes(getSEDStatus(s.sed)));
+  if(!pend.length){toast('No hay pendientes','ok');return;}
+  const ws=XLSX.utils.json_to_sheet(buildExcelRows(pend));
+  ws['!cols']=[{wch:12},{wch:22},{wch:22},{wch:22},{wch:16},{wch:16},{wch:35},{wch:14}];
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Pendientes');
+  XLSX.writeFile(wb,`Pendientes_SED_${new Date().toISOString().split('T')[0]}.xlsx`);
+  toast(`✓ ${pend.length} SEDs pendientes exportadas`,'ok');
+};
+
+window.borrarLecturas=async function(){
+  if(!confirm(`¿Borrar TODAS las lecturas (${lecturas.length})? No se puede deshacer.`))return;
+  try{
+    for(const l of lecturas) await deleteDoc(doc(db,'lecturas',l.id));
+    toast('✓ Lecturas borradas','ok');
+  }catch(e){toast('Error al borrar','err');}
+};
+
+function toast(msg,tipo='ok'){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.className=`toast ${tipo} show`;
+  setTimeout(()=>t.classList.remove('show'),3000);
+}
+
+window.showPage=function(name,el){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  (el||event?.target?.closest('.nav-item'))?.classList.add('active');
+  if(name==='lecturas')renderTabla();
+};
+// ═══════════════════════════════════════════════
+// AUTENTICACIÓN
+// ═══════════════════════════════════════════════
+const DEFAULT_USER = 'francis';
+const DEFAULT_PASS = 'GMicha';
+
+function getCredenciales(){
+  return {
+    user: localStorage.getItem('admin_user') || DEFAULT_USER,
+    pass: localStorage.getItem('admin_pass') || DEFAULT_PASS
+  };
+}
+
+window.doLogin = function(){
+  const u = document.getElementById('loginUser').value.trim();
+  const p = document.getElementById('loginPass').value;
+  const creds = getCredenciales();
+  if(u === creds.user && p === creds.pass){
+    sessionStorage.setItem('admin_auth', '1');
+    document.getElementById('loginOverlay').style.display = 'none';
+    document.getElementById('mainLayout').style.display = 'flex';
+    document.getElementById('sidebarUser').textContent = '👤 ' + u;
+    document.getElementById('userActualBadge').textContent = u;
+    document.getElementById('nuevoUser').value = u;
+  } else {
+    document.getElementById('loginError').classList.add('show');
+    document.getElementById('loginPass').value = '';
+    setTimeout(()=>document.getElementById('loginError').classList.remove('show'), 3000);
+  }
+};
+
+window.doLogout = function(){
+  sessionStorage.removeItem('admin_auth');
+  document.getElementById('mainLayout').style.display = 'none';
+  document.getElementById('loginOverlay').style.display = 'flex';
+  document.getElementById('loginUser').value = '';
+  document.getElementById('loginPass').value = '';
+};
+
+window.cambiarCredenciales = function(){
+  const actual = document.getElementById('passActual').value;
+  const nuevoU = document.getElementById('nuevoUser').value.trim();
+  const nuevoP = document.getElementById('nuevoPass').value;
+  const nuevoP2 = document.getElementById('nuevoPass2').value;
+  const creds = getCredenciales();
+  const msg = document.getElementById('credMsg');
+
+  if(actual !== creds.pass){
+    msg.innerHTML = '<div class="notice notice-warn"><span>⚠️</span>La contraseña actual no es correcta.</div>';
+    return;
+  }
+  if(!nuevoU){
+    msg.innerHTML = '<div class="notice notice-warn"><span>⚠️</span>El usuario no puede estar vacío.</div>';
+    return;
+  }
+  if(nuevoP.length < 4){
+    msg.innerHTML = '<div class="notice notice-warn"><span>⚠️</span>La nueva contraseña debe tener al menos 4 caracteres.</div>';
+    return;
+  }
+  if(nuevoP !== nuevoP2){
+    msg.innerHTML = '<div class="notice notice-warn"><span>⚠️</span>Las contraseñas no coinciden.</div>';
+    return;
+  }
+  localStorage.setItem('admin_user', nuevoU);
+  localStorage.setItem('admin_pass', nuevoP);
+  document.getElementById('sidebarUser').textContent = '👤 ' + nuevoU;
+  document.getElementById('userActualBadge').textContent = nuevoU;
+  document.getElementById('passActual').value = '';
+  document.getElementById('nuevoPass').value = '';
+  document.getElementById('nuevoPass2').value = '';
+  msg.innerHTML = '<div class="notice notice-ok"><span>✓</span>Credenciales actualizadas correctamente.</div>';
+  toast('✓ Credenciales guardadas', 'ok');
+};
+
+// Verificar sesión al cargar
+if(sessionStorage.getItem('admin_auth') === '1'){
+  document.getElementById('loginOverlay').style.display = 'none';
+  document.getElementById('mainLayout').style.display = 'flex';
+  const u = getCredenciales().user;
+  document.getElementById('sidebarUser').textContent = '👤 ' + u;
+  document.getElementById('userActualBadge').textContent = u;
+  document.getElementById('nuevoUser').value = u;
+}
+
+</script>
+</body>
+</html>
